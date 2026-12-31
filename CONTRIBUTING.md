@@ -16,7 +16,7 @@ The Docker job builds the Compose service and runs an offline notification previ
 
 ## Local setup
 
-Use Python 3.11 or later and create a virtual environment. The [README](README.md#quick-start) includes Windows, Linux, and macOS instructions. Install the development dependencies with that environment's Python:
+Use Python 3.11 or later and create a virtual environment. The [README](README.md#self-hosting) includes Windows, Linux, and macOS instructions. Install the development dependencies with that environment's Python:
 
 ```bash
 python -m pip install -r requirements-dev.txt
