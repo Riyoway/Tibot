@@ -12,9 +12,18 @@ The free [Codex Reset feed](https://codex-reset.com/) is curated. It includes se
 
 [Japanese setup guide](SETUP.ja.md) · [Contributing and translations](CONTRIBUTING.md)
 
+## Add Tibot to Discord
+
+[Add Tibot](https://discord.com/oauth2/authorize?client_id=1577923406010261615) and choose where to install it.
+
+- **Add to My Apps** for private commands and personal settings. Try `/tibot help` or `/tibot test` in a DM or a server without Tibot.
+- **Add to Server** for channel alerts and mentions. Someone with **Manage Server** can add Tibot. Enable alerts with `/tibot channel on` in each destination channel.
+
+To receive DM alerts, run `/tibot dm on`. Tibot subscribes you after Discord delivers a confirmation DM. If Discord blocks the DM, check that you share a server with Tibot and allow DMs there.
+
 ## Features
 
-- English, Japanese, Korean, Simplified Chinese, and Traditional Chinese interface messages, notification labels, and command descriptions. Each channel and user can choose a language independently.
+- English, Japanese, Korean, Simplified Chinese, and Traditional Chinese interface messages, notification labels, and command descriptions. Each server can set a default language for its alerts. Channels and users can set their own preferences.
 - Original post text, source link, post timestamp, and detection timestamp in Discord embeds. Discord renders absolute and relative times in each viewer's local format.
 - Global and Banked reset labels with separate announcement, rollout, completion, and banked-availability states, derived from the original post.
 - Optional post translation into the selected non-English language through the free MyMemory service. Translation errors fall back to the original text. English destinations use the original text without calling a translation service.
@@ -24,17 +33,24 @@ The free [Codex Reset feed](https://codex-reset.com/) is curated. It includes se
 - A shared polling loop, SQLite settings, a persistent delivery queue, duplicate prevention, and retries.
 - No privileged Discord intents. Python and Docker deployment options.
 
-## Quick start
+## Self-host Tibot
 
 Requires Python 3.11 or later, a Discord bot token, and an internet connection. Keep the host running while you want notifications. The default services do not require a paid API subscription; hosting costs depend on where you run the bot.
 
 ### 1. Create and install a bot
 
-Create a dedicated application named **tibot** in the [Discord Developer Portal](https://discord.com/developers/applications), then obtain its bot token. Install it in your server with the `bot` and `applications.commands` scopes.
+Create a dedicated application in the [Discord Developer Portal](https://discord.com/developers/applications), then obtain its bot token.
 
-The destination text channel must allow the bot to **View Channel**, **Send Messages**, and **Embed Links**. Members need permission to use application commands. Message Content and Server Members privileged intents are not required.
+On **Installation**, enable **Guild Install** and **User Install**. Select **Discord Provided Link** and set the following defaults:
 
-Use a dedicated application: tibot synchronizes its own global command tree at startup.
+| Installation | Scopes | Bot permissions |
+| --- | --- | --- |
+| Guild Install | `bot`, `applications.commands` | View Channel, Send Messages, Embed Links |
+| User Install | `applications.commands` | |
+
+To share the link with other server managers, enable **Public Bot** on the **Bot** page. Destination text channels must allow the listed bot permissions. Members need permission to use application commands.
+
+tibot synchronizes its global commands at startup. Discord uses the installation types enabled in the Developer Portal.
 
 ### 2. Configure the bot
 
@@ -98,7 +114,7 @@ Supported languages:
 | Simplified Chinese | `zh-CN` | 简体中文 |
 | Traditional Chinese | `zh-TW` | 繁體中文 |
 
-Choose a language for your DMs and replies, or for a server channel:
+Choose a language for your DMs and replies, a channel, or the server default:
 
 | Setting | Command | Applies to |
 | --- | --- | --- |
@@ -109,10 +125,11 @@ Choose a language for your DMs and replies, or for a server channel:
 | Channel Simplified Chinese | `/tibot language value:zh-CN scope:channel` | Notifications in the current registered server text channel. |
 | Channel Traditional Chinese | `/tibot language value:zh-TW scope:channel` | Notifications in the current registered server text channel. |
 | Channel English | `/tibot language value:en scope:channel` | Notifications in the current registered server text channel. |
+| Server Japanese | `/tibot language value:ja scope:server` | Alerts in server channels without a channel-specific language. Requires Manage Server. |
 
 `scope` defaults to `me`. Changing a channel's language requires channel/server management permission. Personal preferences can be saved before enabling DMs. Channel and personal language choices are independent, persist across restarts, and remain saved when a subscription is disabled and enabled again.
 
-`DEFAULT_LANGUAGE=en` supplies the language for users and channels without an explicit preference. Set it to another supported value if you want a different installation-wide fallback. Saved choices take precedence.
+A channel uses its own language setting first, then the server default, then `DEFAULT_LANGUAGE` (`en` by default). DMs and private replies use the personal preference or `DEFAULT_LANGUAGE`.
 
 Command descriptions in Discord's command picker follow the Discord client's language, with English as the default. Command names and option identifiers remain English so examples such as `/tibot channel on` work consistently. Command replies and notifications follow the saved settings described above.
 
@@ -135,10 +152,10 @@ Set `TRANSLATION_PROVIDER=none` to disable post translation entirely. This does 
 | `/tibot mention list` | Show the current channel's configured users privately. |
 | `/tibot dm on` | Subscribe yourself to DM alerts after receiving a confirmation DM. |
 | `/tibot dm off` | Unsubscribe yourself from DM alerts. |
-| `/tibot language value:<language> [scope:<me\|channel>]` | Set your personal language or the current channel's language. |
+| `/tibot language value:<language> [scope:<me\|channel\|server>]` | Set your personal language, channel language, or server default. |
 | `/tibot status` | Show source health, language settings, channel settings, and your DM status. |
 | `/tibot help` | Show the command guide in your preferred language. |
-| `/tibot test [dm] [ping_me]` | Fetch the latest available post and send it as a clearly labeled sample. `dm:true` targets your own DMs; `ping_me:true` mentions only you, if you are registered for channel mentions. |
+| `/tibot test [dm] [ping_me]` | Preview the latest available post. With a personal install, the preview is private unless you run it as a channel manager where Tibot is server-installed. Use `dm:true` to send it to your DMs. For a channel test, `ping_me:true` mentions you if you are registered. |
 
 The **View on X** button opens the source post. **Translate** opens a private language picker; it uses the original stored post and does not modify the shared message. The English option shows the original. Translation uses the configured provider, and failures retain the original text. New notification buttons remain usable after restarts when the data directory is retained.
 

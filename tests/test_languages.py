@@ -127,6 +127,24 @@ class LanguagePreferenceTests(unittest.TestCase):
         self.assertEqual(self.state.language_for(CHANNEL), "ja")
         self.assertEqual(self.state.language_for(DM), "ja")
 
+    def test_server_default_persists_and_applies_only_to_channels_without_an_override(self):
+        overridden_channel = int(CHANNEL) + 1
+        other_server_channel = int(CHANNEL) + 2
+        unregistered_channel = int(CHANNEL) + 3
+        self.state.enable(CHANNEL, "guild", GUILD)
+        self.state.enable(overridden_channel, "guild", GUILD)
+        self.state.enable(other_server_channel, "guild", int(GUILD) + 1)
+        self.state.enable(DM, "dm", USER)
+        self.state.set_guild_language(GUILD, "ja")
+        self.state.set_channel_language(overridden_channel, "ko")
+        self.state.close()
+        self.state = Routes(Path(self.directory.name))
+        self.assertEqual(self.state.language_for(CHANNEL), "ja")
+        self.assertEqual(self.state.language_for(overridden_channel), "ko")
+        self.assertEqual(self.state.language_for(other_server_channel), "en")
+        self.assertEqual(self.state.language_for(DM), "en")
+        self.assertEqual(self.state.language_for(unregistered_channel, guild_id=GUILD), "ja")
+
     def test_invalid_settings_do_not_change_existing_preferences(self):
         self.state.enable(CHANNEL, "guild", GUILD)
         self.state.set_user_language(USER, "ja")

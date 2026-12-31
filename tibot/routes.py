@@ -54,6 +54,10 @@ class Routes(State):
                 language TEXT NOT NULL,
                 PRIMARY KEY(scope,subject_id)
             );
+            CREATE TABLE IF NOT EXISTS guild_languages (
+                guild_id TEXT PRIMARY KEY,
+                language TEXT NOT NULL
+            );
         """)
         self.db.commit()
         # Mentions now travel with the alert. Discard legacy jobs without
@@ -95,10 +99,22 @@ class Routes(State):
     def user_language(self, user_id: str | int, default: str = "en") -> str:
         return self._language("user", user_id, default)
 
-    def language_for(self, channel_id: str | int, default: str = "en") -> str:
+    def guild_language(self, guild_id: str | int, default: str = "en") -> str:
+        row = self.db.execute(
+            "SELECT language FROM guild_languages WHERE guild_id=?", (str(guild_id),)
+        ).fetchone()
+        return normalize_locale(row["language"] if row else default, default)
+
+    def language_for(
+        self, channel_id: str | int, default: str = "en", *, guild_id: str | int | None = None
+    ) -> str:
         route = self.get_route(channel_id)
-        if route and route["kind"] == "dm":
-            return self.user_language(route["owner_id"], default)
+        if route:
+            if route["kind"] == "dm":
+                return self.user_language(route["owner_id"], default)
+            guild_id = route["owner_id"]
+        if guild_id is not None:
+            default = self.guild_language(guild_id, default)
         return self._language("channel", channel_id, default)
 
     def _set_language(
@@ -121,6 +137,18 @@ class Routes(State):
 
     def set_user_language(self, user_id: str | int, language: str) -> None:
         self._set_language("user", user_id, language)
+
+    def set_guild_language(self, guild_id: str | int, language: str) -> None:
+        if language not in SUPPORTED_LANGUAGES:
+            raise RouteError("reply.language_invalid")
+        with self.db:
+            self.db.execute(
+                """
+                INSERT INTO guild_languages VALUES (?, ?)
+                ON CONFLICT(guild_id) DO UPDATE SET language=excluded.language
+                """,
+                (str(guild_id), language),
+            )
 
     def set_channel_language(self, channel_id: str | int, language: str) -> None:
         route = self.get_route(channel_id)

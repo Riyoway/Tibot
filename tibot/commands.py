@@ -40,8 +40,13 @@ class CommandTranslator(app_commands.Translator):
         return None
 
 
+def server_install(interaction: discord.Interaction) -> bool:
+    guild = interaction.guild
+    return interaction.is_guild_integration() and guild is not None and guild.me is not None
+
+
 def guild_channel(interaction: discord.Interaction) -> bool:
-    return interaction.guild_id is not None and isinstance(interaction.channel, discord.TextChannel)
+    return server_install(interaction) and isinstance(interaction.channel, discord.TextChannel)
 
 
 def can_manage(interaction: discord.Interaction) -> bool:
@@ -76,9 +81,12 @@ class ResetCommands:
             "reply.dm_disabled",
             "reply.language_me",
             "reply.language_channel",
+            "reply.language_server",
         }
         error = {
             "reply.guild_manager",
+            "reply.server_install_required",
+            "reply.manage_server_required",
             "reply.manage_required",
             "reply.bot_permissions",
             "reply.guild_channel_required",
@@ -101,7 +109,13 @@ class ResetCommands:
         await reply(interaction, notice(message, color=color) if color is not None else message)
 
     def register(self, tree: app_commands.CommandTree) -> None:
-        root = app_commands.Group(name="tibot", description=command_text("command.group.reset"))
+        root = app_commands.Group(
+            name="tibot",
+            description=command_text("command.group.reset"),
+            allowed_contexts=app_commands.AppCommandContext(
+                guild=True, dm_channel=True, private_channel=True
+            ),
+        )
         self._register_channel(root)
         self._register_mentions(root)
         self._register_dms(root)
@@ -119,6 +133,8 @@ class ResetCommands:
 
         @channel_group.command(name="on", description=command_text("command.channel.on"))
         async def channel_on(interaction: discord.Interaction) -> None:
+            if not server_install(interaction):
+                return await self.respond(interaction, "reply.server_install_required")
             if not guild_channel(interaction) or not can_manage(interaction):
                 return await self.respond(interaction, "reply.guild_manager")
             perms = interaction.app_permissions
@@ -129,6 +145,8 @@ class ResetCommands:
 
         @channel_group.command(name="off", description=command_text("command.channel.off"))
         async def channel_off(interaction: discord.Interaction) -> None:
+            if not server_install(interaction):
+                return await self.respond(interaction, "reply.server_install_required")
             if not guild_channel(interaction) or not can_manage(interaction):
                 return await self.respond(interaction, "reply.manage_required")
             self.state.disable(interaction.channel_id)
@@ -144,6 +162,8 @@ class ResetCommands:
         async def mention_add(
             interaction: discord.Interaction, user: discord.Member | None = None
         ) -> None:
+            if not server_install(interaction):
+                return await self.respond(interaction, "reply.server_install_required")
             if not guild_channel(interaction):
                 return await self.respond(interaction, "reply.guild_channel_required")
             target = user or interaction.user
@@ -166,6 +186,8 @@ class ResetCommands:
         async def mention_remove(
             interaction: discord.Interaction, user: discord.Member | None = None
         ) -> None:
+            if not server_install(interaction):
+                return await self.respond(interaction, "reply.server_install_required")
             if not guild_channel(interaction):
                 return await self.respond(interaction, "reply.guild_channel_required")
             target = user or interaction.user
@@ -176,6 +198,8 @@ class ResetCommands:
 
         @mention_group.command(name="list", description=command_text("command.mention.list"))
         async def mention_list(interaction: discord.Interaction) -> None:
+            if not server_install(interaction):
+                return await self.respond(interaction, "reply.server_install_required")
             if not guild_channel(interaction):
                 return await self.respond(interaction, "reply.guild_channel_required")
             ids = self.state.mention_ids(interaction.channel_id)
@@ -229,27 +253,36 @@ class ResetCommands:
             scope=[
                 app_commands.Choice(name=command_text("command.scope.me"), value="me"),
                 app_commands.Choice(name=command_text("command.scope.channel"), value="channel"),
+                app_commands.Choice(name=command_text("command.scope.server"), value="server"),
             ],
         )
         async def language(interaction: discord.Interaction, value: str, scope: str = "me") -> None:
             if value not in SUPPORTED_LANGUAGES:
                 return await self.respond(interaction, "reply.language_invalid")
-            if scope not in ("me", "channel"):
+            if scope == "me":
+                self.state.set_user_language(interaction.user.id, value)
+                return await self.respond(
+                    interaction, "reply.language_me", language=LANGUAGE_NAMES[value]
+                )
+            if scope not in ("channel", "server"):
                 return await self.respond(interaction, "reply.scope_invalid")
-            if scope == "channel":
+            if not server_install(interaction):
+                return await self.respond(interaction, "reply.server_install_required")
+            if scope == "server":
+                perms = interaction.permissions
+                if not (perms.manage_guild or perms.administrator):
+                    return await self.respond(interaction, "reply.manage_server_required")
+                self.state.set_guild_language(interaction.guild_id, value)
+            else:
                 if not guild_channel(interaction) or not can_manage(interaction):
                     return await self.respond(interaction, "reply.guild_manager")
                 try:
                     self.state.set_channel_language(interaction.channel_id, value)
                 except RouteError as exc:
                     return await self.respond(interaction, exc.key, **exc.values)
-                await self.respond(
-                    interaction, "reply.language_channel", language=LANGUAGE_NAMES[value]
-                )
-            else:
-                self.state.set_user_language(interaction.user.id, value)
-                # The confirmation uses the newly selected personal language.
-                await self.respond(interaction, "reply.language_me", language=LANGUAGE_NAMES[value])
+            await self.respond(
+                interaction, f"reply.language_{scope}", language=LANGUAGE_NAMES[value]
+            )
 
     def _register_status(self, root: app_commands.Group) -> None:
         @root.command(name="status", description=command_text("command.status"))
@@ -291,6 +324,15 @@ class ResetCommands:
                 "dm", label("value.on" if self.state.dm_route(interaction.user.id) else "value.off")
             )
             field("language", LANGUAGE_NAMES[language])
+            if server_install(interaction):
+                field(
+                    "server_language",
+                    LANGUAGE_NAMES[
+                        self.state.guild_language(
+                            interaction.guild_id, self.config.default_language
+                        )
+                    ],
+                )
             if guild_channel(interaction):
                 enabled = bool(self.state.get_route(interaction.channel_id))
                 subscribed = str(interaction.user.id) in self.state.mention_ids(
@@ -302,7 +344,9 @@ class ResetCommands:
                     "channel_language",
                     LANGUAGE_NAMES[
                         self.state.language_for(
-                            interaction.channel_id, self.config.default_language
+                            interaction.channel_id,
+                            self.config.default_language,
+                            guild_id=interaction.guild_id,
                         )
                     ],
                 )
@@ -321,7 +365,13 @@ class ResetCommands:
         async def test(
             interaction: discord.Interaction, dm: bool = False, ping_me: bool = False
         ) -> None:
-            if dm or interaction.guild_id is None:
+            preview = (
+                interaction.is_user_integration()
+                and not dm
+                and not (guild_channel(interaction) and can_manage(interaction))
+            )
+            send_dm = dm or (interaction.guild_id is None and not preview)
+            if send_dm or preview:
                 if ping_me:
                     return await self.respond(interaction, "reply.mention_no_dm")
             else:
@@ -336,19 +386,34 @@ class ResetCommands:
             await interaction.response.defer(ephemeral=True, thinking=True)
             language = (
                 self.user_language(interaction)
-                if dm or interaction.guild_id is None
+                if send_dm or preview
                 else self.state.language_for(interaction.channel_id, self.config.default_language)
             )
             try:
                 post, translation = await self.runner.latest_sample(language)
             except (HttpError, SourceError):
                 return await self.respond(interaction, "reply.sample_unavailable")
+            if preview:
+                payload = self.runner.payload(
+                    interaction.channel_id,
+                    post,
+                    translation,
+                    time.time(),
+                    language=language,
+                    sample=True,
+                )
+                await interaction.followup.send(
+                    embeds=[discord.Embed.from_dict(embed) for embed in payload["embeds"]],
+                    ephemeral=True,
+                    allowed_mentions=NO_MENTIONS,
+                )
+                return
             if ping_me and str(interaction.user.id) not in self.state.mention_ids(
                 interaction.channel_id
             ):
                 return await self.respond(interaction, "reply.mention_register_first")
             try:
-                if dm or interaction.guild_id is None:
+                if send_dm:
                     dest = await interaction.user.create_dm()
                     await self.runner.send_embed(
                         dest.id,

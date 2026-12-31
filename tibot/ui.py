@@ -39,7 +39,7 @@ def help_embed(language: str) -> discord.Embed:
     examples = {
         "mention.add": "mention add [user]",
         "mention.remove": "mention remove [user]",
-        "language": "language value:ja [scope:me|channel]",
+        "language": "language value:ja [scope:me|channel|server]",
         "test": "test [dm] [ping_me]",
     }
     for group, commands in (

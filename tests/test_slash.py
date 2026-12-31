@@ -54,7 +54,9 @@ class SlashTests(unittest.IsolatedAsyncioTestCase):
         self.state.close()
         self.directory.cleanup()
 
-    def interaction(self, *, manager=False):
+    def interaction(
+        self, *, manager=False, server_manager=False, guild_install=True, user_install=False
+    ):
         response = SimpleNamespace(
             is_done=Mock(return_value=False),
             send_message=AsyncMock(),
@@ -66,12 +68,17 @@ class SlashTests(unittest.IsolatedAsyncioTestCase):
         return SimpleNamespace(
             user=SimpleNamespace(id=USER, create_dm=AsyncMock()),
             guild_id=GUILD,
+            guild=SimpleNamespace(me=object()),
             channel_id=CHANNEL,
             channel=Mock(spec=self.discord.TextChannel),
+            is_guild_integration=lambda: guild_install,
+            is_user_integration=lambda: user_install,
             locale=self.discord.Locale.japanese,
             response=response,
             followup=SimpleNamespace(send=AsyncMock()),
-            permissions=self.discord.Permissions(manage_channels=manager),
+            permissions=self.discord.Permissions(
+                manage_channels=manager, manage_guild=server_manager
+            ),
             app_permissions=self.discord.Permissions(
                 view_channel=True, send_messages=True, embed_links=True
             ),
@@ -96,7 +103,7 @@ class SlashTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             {c.value for c in options["value"].choices}, {"en", "ja", "ko", "zh-CN", "zh-TW"}
         )
-        self.assertEqual({c.value for c in options["scope"].choices}, {"me", "channel"})
+        self.assertEqual({c.value for c in options["scope"].choices}, {"me", "channel", "server"})
         self.assertEqual(options["scope"].default, "me")
         self.assertFalse(self.client.intents.message_content)
         self.assertFalse(self.client.intents.members)
@@ -107,6 +114,9 @@ class SlashTests(unittest.IsolatedAsyncioTestCase):
         translator = CommandTranslator()
         await self.client.tree.set_translator(translator)
         payload = await self.group.get_translated_payload(self.client.tree, translator)
+        self.assertEqual(payload["contexts"], [0, 1, 2])
+        # Discord supplies the application's enabled installation types.
+        self.assertIsNone(payload.get("integration_types"))
         self.assertEqual(payload["description"], text("command.group.reset", "en"))
         for language in DISCORD_LOCALES:
             self.assertEqual(
@@ -213,6 +223,45 @@ class SlashTests(unittest.IsolatedAsyncioTestCase):
             interaction.response.send_message.call_args.kwargs["embed"].description,
             text("reply.scope_invalid"),
         )
+
+    async def test_server_language_requires_manage_server_and_uses_server_default(self):
+        self.state.enable(CHANNEL, "guild", GUILD)
+        command = self.group.get_command("language")
+        interaction = self.interaction(manager=True)
+        await command.callback(interaction, "ja", "server")
+        self.assertEqual(self.state.language_for(CHANNEL), "en")
+        self.assertEqual(
+            interaction.response.send_message.call_args.kwargs["embed"].description,
+            text("reply.manage_server_required"),
+        )
+        interaction = self.interaction(server_manager=True)
+        await command.callback(interaction, "ja", "server")
+        self.assertEqual(self.state.language_for(CHANNEL), "ja")
+        self.assertEqual(self.state.user_language(USER), "en")
+
+    async def test_user_install_cannot_write_server_settings_even_with_management_permissions(self):
+        interaction = self.interaction(
+            manager=True, server_manager=True, guild_install=False, user_install=True
+        )
+        await self.group.get_command("channel").get_command("on").callback(interaction)
+        self.assertIsNone(self.state.get_route(CHANNEL))
+        self.assertEqual(
+            interaction.response.send_message.call_args.kwargs["embed"].description,
+            text("reply.server_install_required"),
+        )
+        self.state.enable(CHANNEL, "guild", GUILD)
+        await self.group.get_command("language").callback(interaction, "ja", "channel")
+        await self.group.get_command("language").callback(interaction, "ja", "server")
+        self.assertEqual(self.state.language_for(CHANNEL), "en")
+        self.assertEqual(self.state.guild_language(GUILD), "en")
+        await self.group.get_command("language").callback(interaction, "ja", "me")
+        self.assertEqual(self.state.user_language(USER), "ja")
+
+    async def test_server_install_without_bot_membership_cannot_enable_alerts(self):
+        interaction = self.interaction(manager=True)
+        interaction.guild.me = None
+        await self.group.get_command("channel").get_command("on").callback(interaction)
+        self.assertIsNone(self.state.get_route(CHANNEL))
 
     async def test_dm_confirmation_uses_saved_personal_language(self):
         self.state.set_user_language(USER, "ja")
@@ -383,6 +432,21 @@ class SlashTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent.kwargs["language"], "ko")
         self.assertEqual(sent.kwargs.get("mention_user_ids", ()), ())
         self.assertIsNone(self.state.dm_route(USER))
+
+    async def test_user_install_preview_replies_privately_without_a_bot_dm(self):
+        self.state.set_user_language(USER, "ko")
+        self.client.runner.send_embed = AsyncMock()
+        interaction = self.interaction(guild_install=False, user_install=True)
+        interaction.guild_id = None
+        interaction.guild = None
+        await self.group.get_command("test").callback(interaction)
+        interaction.user.create_dm.assert_not_awaited()
+        self.client.runner.send_embed.assert_not_awaited()
+        sent = interaction.followup.send.call_args.kwargs
+        self.assertTrue(sent["ephemeral"])
+        self.assertEqual(sent["allowed_mentions"].to_dict(), {"parse": []})
+        self.assertIn("Translated", sent["embeds"][0].description)
+        self.translator.translate.assert_called_once_with(self.latest_post, target_language="ko")
 
     async def test_help_is_localized_embed(self):
         self.state.set_user_language(USER, "ja")
