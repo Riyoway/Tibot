@@ -189,8 +189,9 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         value = post(120, id="200")
         translation = Translation("", "none", target_language="en")
         live = self.runner.payload(CHANNEL, value, translation, 130)
-        sample = self.runner.payload(CHANNEL, value, translation, 130, sample=True)
-        other = self.runner.payload(CHANNEL, value, translation, 130, sample=True)
+        with patch("time.time_ns", return_value=123456789):
+            sample = self.runner.payload(CHANNEL, value, translation, 130, sample=True)
+            other = self.runner.payload(CHANNEL, value, translation, 130, sample=True)
         self.assertNotEqual(live["nonce"], sample["nonce"])
         self.assertNotEqual(sample["nonce"], other["nonce"])
         await self.runner.send_embed(CHANNEL, value, translation, 130, sample=True)
