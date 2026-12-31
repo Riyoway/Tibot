@@ -39,7 +39,14 @@ class TrackerClient(discord.Client):
     ) -> None:
         intents = discord.Intents.none()
         intents.guilds = True
-        super().__init__(intents=intents, allowed_mentions=NO_MENTIONS)
+        super().__init__(
+            intents=intents,
+            allowed_mentions=NO_MENTIONS,
+            status=discord.Status.online,
+            activity=discord.Activity(
+                type=discord.ActivityType.watching, name="for the next Codex reset"
+            ),
+        )
         self.config = config
         self.state = state
         self.runner = MultiRunner(config, state, source, translator, http)
