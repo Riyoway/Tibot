@@ -41,7 +41,7 @@ Requires Python 3.11 or later, a Discord bot token, and an internet connection. 
 
 Create a dedicated application in the [Discord Developer Portal](https://discord.com/developers/applications), then obtain its bot token.
 
-On **Installation**, enable **Guild Install** and **User Install**. Select **Discord Provided Link** and set the following defaults:
+On **Installation**, enable **Guild Install** for server alerts and **User Install** for personal commands. Select **Discord Provided Link** and set defaults for the installation types you enable:
 
 | Installation | Scopes | Bot permissions |
 | --- | --- | --- |

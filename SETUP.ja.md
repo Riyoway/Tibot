@@ -12,7 +12,7 @@ tibot は Tibo（[@thsottiaux](https://x.com/thsottiaux)）の reset 関連投�
 
 [Discord Developer Portal](https://discord.com/developers/applications) で名前を `tibot` にして専用の Application を作り、Bot Token を取得してください。Token は自分の PC で設定し、チャットや GitHub に公開しないでください。
 
-**Installation** で **Guild Install** と **User Install** を有効にし、**Discord Provided Link** を選択します。Guild Install に `bot` と `applications.commands`、User Install に `applications.commands` を設定します。
+**Installation** で、サーバー通知を使う場合は **Guild Install**、個人用コマンドを使う場合は **User Install** を有効にします。**Discord Provided Link** を選択し、Guild Install には `bot` と `applications.commands`、User Install には `applications.commands` を設定します。
 
 Guild Install の既定権限には、通知先のテキストチャンネルで必要な次の 3 つを選びます。
 

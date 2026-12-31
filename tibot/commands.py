@@ -109,13 +109,7 @@ class ResetCommands:
         await reply(interaction, notice(message, color=color) if color is not None else message)
 
     def register(self, tree: app_commands.CommandTree) -> None:
-        root = app_commands.Group(
-            name="tibot",
-            description=command_text("command.group.reset"),
-            allowed_contexts=app_commands.AppCommandContext(
-                guild=True, dm_channel=True, private_channel=True
-            ),
-        )
+        root = app_commands.Group(name="tibot", description=command_text("command.group.reset"))
         self._register_channel(root)
         self._register_mentions(root)
         self._register_dms(root)

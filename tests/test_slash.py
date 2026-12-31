@@ -108,15 +108,34 @@ class SlashTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.client.intents.message_content)
         self.assertFalse(self.client.intents.members)
 
+    async def test_startup_syncs_the_app_install_types_and_matching_contexts(self):
+        self.client._connection.application_id = USER
+        self.client.http.application_info = AsyncMock()
+        self.client.http.bulk_upsert_global_commands = AsyncMock(return_value=[])
+        self.client.poll_when_ready = AsyncMock()
+        for installed, expected_types, expected_contexts in (
+            ({}, [0], [0, 1]),
+            ({"integration_types_config": {"0": {}}}, [0], [0, 1]),
+            ({"integration_types_config": {"1": {}}}, [1], [0, 1, 2]),
+            ({"integration_types_config": {"0": {}, "1": {}}}, [0, 1], [0, 1, 2]),
+        ):
+            with self.subTest(installed=installed):
+                self.client.http.application_info.return_value = installed
+                await self.client.setup_hook()
+                await self.client.poll_task
+                [payload] = self.client.http.bulk_upsert_global_commands.await_args.kwargs[
+                    "payload"
+                ]
+                self.assertEqual(payload["name"], "tibot")
+                self.assertEqual(payload["integration_types"], expected_types)
+                self.assertEqual(payload["contexts"], expected_contexts)
+
     async def test_discord_payload_has_english_defaults_and_all_supported_localizations(self):
         from tibot.bot import CommandTranslator
 
         translator = CommandTranslator()
         await self.client.tree.set_translator(translator)
         payload = await self.group.get_translated_payload(self.client.tree, translator)
-        self.assertEqual(payload["contexts"], [0, 1, 2])
-        # Discord supplies the application's enabled installation types.
-        self.assertIsNone(payload.get("integration_types"))
         self.assertEqual(payload["description"], text("command.group.reset", "en"))
         for language in DISCORD_LOCALES:
             self.assertEqual(

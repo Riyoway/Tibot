@@ -61,6 +61,16 @@ class TrackerClient(discord.Client):
             self.state.import_legacy(self.config, guild_id)
         self.add_view(TranslationView(self.runner))
         await self.tree.set_translator(CommandTranslator())
+        # discord.py 2.4's AppInfo omits installation settings. Read the raw response.
+        application = await self.http.application_info()
+        installs = application.get("integration_types_config") or {"0": {}}
+        user_install = "1" in installs
+        self.tree.allowed_installs = app_commands.AppInstallationType(
+            guild="0" in installs, user=user_install
+        )
+        self.tree.allowed_contexts = app_commands.AppCommandContext(
+            guild=True, dm_channel=True, private_channel=user_install
+        )
         commands = await self.tree.sync()
         LOG.info("Registered %s global application command(s)", len(commands))
         self.poll_task = asyncio.create_task(self.poll_when_ready(), name="tibot-poll")
