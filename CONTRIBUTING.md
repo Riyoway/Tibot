@@ -4,6 +4,16 @@ Thank you for helping improve tibot. Keep changes focused, explain the resulting
 
 The project has not selected a license yet. The maintainer should resolve the license before opening the project for public contributions.
 
+## Pull requests
+
+Start from the latest `main` and use a short branch name such as `fix/reconnect` or `feat/settings`. Keep each pull request focused on one change. Use a Conventional Commit title such as `fix(discord): retry interrupted requests`. Explain what changes and how you tested it.
+
+Run the checks below and wait for all required GitHub Actions checks before squash merging. Tests run on pull requests and again on `main`. Deployment is a separate step. Never commit tokens, local configuration or runtime data.
+
+Dependabot checks for updates weekly. Review compatibility and test results before merging dependency changes.
+
+The Docker job builds the Compose service and runs an offline notification preview. To reproduce it in a clean checkout, create an empty `.env` file and run `docker compose build tracker` followed by `docker compose run --rm --no-deps tracker preview --language en`.
+
 ## Local setup
 
 Use Python 3.11 or later and create a virtual environment. The [README](README.md#quick-start) includes Windows, Linux, and macOS instructions. Install the development dependencies with that environment's Python:

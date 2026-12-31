@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-import time
+import secrets
 from datetime import UTC, datetime
 from typing import Any
 
@@ -344,13 +344,11 @@ class DiscordNotifier:
                 "replied_user": False,
             },
             "embeds": embeds,
-            "nonce": hashlib.sha256(
-                (
-                    f"sample:{channel_id}:{time.time_ns()}"
-                    if sample
-                    else f"{channel_id}:{post.key}"
-                ).encode()
-            ).hexdigest()[:24],
+            "nonce": (
+                secrets.token_hex(12)
+                if sample
+                else hashlib.sha256(f"{channel_id}:{post.key}".encode()).hexdigest()[:24]
+            ),
             "enforce_nonce": True,
         }
         if content:
