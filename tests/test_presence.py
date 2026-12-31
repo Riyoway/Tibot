@@ -55,8 +55,8 @@ class PresenceTests(unittest.IsolatedAsyncioTestCase):
             presence = payload["d"]["presence"]
             activity = presence["activities"][0] if "activities" in presence else presence["game"]
             self.assertEqual(presence["status"], "online")
-            self.assertEqual(activity["type"], discord.ActivityType.watching.value)
-            self.assertEqual(activity["name"], "for the next Codex reset")
+            self.assertEqual(activity["type"], discord.ActivityType.custom.value)
+            self.assertEqual(activity["state"], "Waiting for the next Codex reset")
 
         self.assertEqual(json.loads(send_identify.await_args_list[1].args[0]), heartbeat)
         resumed = json.loads(send_resume.await_args.args[0])

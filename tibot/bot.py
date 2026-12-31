@@ -80,9 +80,7 @@ class TrackerClient(discord.Client):
             intents=intents,
             allowed_mentions=NO_MENTIONS,
             status=discord.Status.online,
-            activity=discord.Activity(
-                type=discord.ActivityType.watching, name="for the next Codex reset"
-            ),
+            activity=discord.CustomActivity("Waiting for the next Codex reset"),
         )
         _use_mobile_gateway(self.http)
         self.config = config
