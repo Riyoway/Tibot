@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import signal
 from contextlib import suppress
+from typing import TYPE_CHECKING
+from urllib.parse import parse_qs, urlsplit
 
 import discord
 from discord import app_commands
+from discord.gateway import DiscordWebSocket
 
 from .commands import NO_MENTIONS, CommandTranslator, ResetCommands
 from .commands import command_text as command_text
@@ -22,10 +26,43 @@ from .sources import TrackerSource, XSource
 from .translation import Translator
 from .ui import TranslationView
 
+if TYPE_CHECKING:
+    from aiohttp import ClientWebSocketResponse
+    from discord.http import HTTPClient
+
 LOG = logging.getLogger("tibot")
 
 # Preserve the existing sample helper import while sharing its implementation.
 demo = sample_notification
+
+
+def _use_mobile_gateway(http: HTTPClient) -> None:
+    connect = http.ws_connect
+
+    async def connect_with_mobile_identify(
+        url: str, *, compress: int = 0
+    ) -> ClientWebSocketResponse:
+        socket = await connect(url, compress=compress)
+        if parse_qs(urlsplit(url).query).get("encoding") != ["json"]:
+            return socket
+
+        send = socket.send_str
+
+        async def send_with_mobile_identify(data: str, compress: int | None = None) -> None:
+            payload = json.loads(data)
+            if payload["op"] == DiscordWebSocket.IDENTIFY:
+                # Discord uses this client label for the mobile indicator.
+                payload["d"]["properties"]["browser"] = "Discord iOS"
+                data = json.dumps(payload, separators=(",", ":"))
+                socket.send_str = send
+            elif payload["op"] == DiscordWebSocket.RESUME:
+                socket.send_str = send
+            await send(data, compress=compress)
+
+        socket.send_str = send_with_mobile_identify
+        return socket
+
+    http.ws_connect = connect_with_mobile_identify
 
 
 class TrackerClient(discord.Client):
@@ -47,6 +84,7 @@ class TrackerClient(discord.Client):
                 type=discord.ActivityType.watching, name="for the next Codex reset"
             ),
         )
+        _use_mobile_gateway(self.http)
         self.config = config
         self.state = state
         self.runner = MultiRunner(config, state, source, translator, http)
