@@ -278,8 +278,8 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("내일 초기화", payload["embeds"][0]["description"])
         self.assertNotIn("日本語のキャッシュ", str(payload))
 
-    async def test_channel_language_does_not_change_personal_dm_language(self):
-        self.state.set_channel_language(CHANNEL, "ja")
+    async def test_server_default_translates_channel_alerts_without_changing_personal_dms(self):
+        self.state.set_guild_language(self.state.get_route(CHANNEL)["owner_id"], "ja")
         await self.runner.drain()
         self.assertEqual(self.translator.translate.call_count, 1)
         bodies = {

@@ -4,15 +4,23 @@ tibot は Tibo（[@thsottiaux](https://x.com/thsottiaux)）の reset 関連投�
 
 無料設定では [Codex Reset](https://codex-reset.com/) の公開フィードを使います。このフィードに掲載された投稿が対象で、X の全投稿・返信を取得するものではありません。
 
-## 1. Discord Bot を作る
+## Discord に追加する
+
+[Tibot を追加](https://discord.com/oauth2/authorize?client_id=1577923406010261615)から追加先を選びます。個人に追加すると、自分の言語設定や通知のプレビューを利用できます。チャンネル通知を使う場合は、「サーバーの管理」権限を持つ人がサーバーに追加し、通知先で `/tibot channel on` を実行します。
+
+## 1. 自分で運用する Bot を作る
 
 [Discord Developer Portal](https://discord.com/developers/applications) で名前を `tibot` にして専用の Application を作り、Bot Token を取得してください。Token は自分の PC で設定し、チャットや GitHub に公開しないでください。
 
-Guild Install で `bot` と `applications.commands` のスコープを選び、通知したいサーバーに追加します。対象のテキストチャンネルで必要な Bot 権限は次の 3 つです。
+**Installation** で、サーバー通知を使う場合は **Guild Install**、個人用コマンドを使う場合は **User Install** を有効にします。**Discord Provided Link** を選択し、Guild Install には `bot` と `applications.commands`、User Install には `applications.commands` を設定します。
+
+Guild Install の既定権限には、通知先のテキストチャンネルで必要な次の 3 つを選びます。
 
 - チャンネルを見る（View Channel）
 - メッセージを送信（Send Messages）
 - 埋め込みリンク（Embed Links）
+
+他のサーバー管理者にも招待リンクを共有する場合は、**Bot** ページの **Public Bot** をオンにします。
 
 Message Content Intent や Server Members Intent は不要です。ユーザーにはアプリケーションコマンドの使用権限が必要です。
 
@@ -87,7 +95,7 @@ Docker の場合は `.env` の設定後、`docker compose up -d --build` で起�
 
 チャンネルの言語は個人の設定と独立しています。自分の DM は日本語、サーバーの通知は英語という使い方もできます。言語設定は再起動や通知の停止・再登録後も保持されます。
 
-未設定のユーザーとチャンネルには `.env` の `DEFAULT_LANGUAGE` を使います。標準は `en` です。自分の Bot 全体の初期値を日本語にしたい場合だけ `DEFAULT_LANGUAGE=ja` に変更して再起動してください。保存済みの言語設定が優先されます。
+「サーバーの管理」権限がある人は、`/tibot language value:ja scope:server` でサーバーの既定言語を設定できます。チャンネル通知には、チャンネル個別の設定、サーバーの既定言語、Bot 全体の `DEFAULT_LANGUAGE`（標準は `en`）の順で適用されます。DM と自分宛ての返信には、個人の言語設定または `DEFAULT_LANGUAGE` が適用されます。
 
 Discord のコマンド候補の説明文は Discord クライアントの言語に合わせて表示されます。コマンド名や引数名は英語のままなので、`/tibot channel on` などの入力方法は変わりません。
 
@@ -111,12 +119,12 @@ Discord のコマンド候補の説明文は Discord クライアントの言語
 | `/tibot mention list` | 現在の対象者を確認 |
 | `/tibot dm on` | 自分の DM 通知を有効にする |
 | `/tibot dm off` | 自分の DM 通知を無効にする |
-| `/tibot language value:<language> [scope:<me\|channel>]` | 自分または現在のチャンネルの言語を設定 |
+| `/tibot language value:<language> [scope:<me\|channel\|server>]` | 自分、チャンネル、サーバーの既定言語を設定 |
 | `/tibot status` | 監視状況、言語、現在のチャンネルと自分の DM 設定を確認 |
 | `/tibot help` | 使用できるコマンドを表示 |
-| `/tibot test [dm] [ping_me]` | 取得元の最新投稿1件をサンプルとして送信。`dm:true` で自分の DM、`ping_me:true` で登録済みの自分だけをメンションする |
+| `/tibot test [dm] [ping_me]` | 最新投稿1件をプレビュー。個人インストールでは自分だけに表示される。サーバーに Tibot が追加されている場合、管理権限がある人はチャンネルに送信できる。`dm:true` で自分の DM に送り、チャンネル送信時は `ping_me:true` で登録済みの自分をメンションできる |
 
-DM 通知は `/tibot dm on` の実行者本人にのみ登録されます。Discord のプライバシー設定などで DM が拒否される場合は登録できません。チャンネルと DM の両方を受け取ることもできます。
+DM 通知は、`/tibot dm on` を実行した本人に確認 DM が届くと有効になります。DM が届かない場合は、Tibot がいるサーバーに参加していることと、そのサーバーで DM を許可していることを確認してください。
 
 `/tibot test` は取得元の最新投稿1件を使用します。無料フィードは全投稿を取得するものではありません。通常の通知履歴や監視カーソルは変更しません。
 
