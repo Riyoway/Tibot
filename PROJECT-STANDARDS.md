@@ -7,7 +7,7 @@
 - **Scope:** Preserve the existing CLI, slash commands, subscriptions, embeds, individual channel mentions, and five supported locales. Keep English as the default and the first release at `1.0.0`.
 - **Repository:** Public GitHub repository [Riyoway/tibot](https://github.com/Riyoway/tibot), with `main` as the default branch. Keep changes scoped to the requested work and follow the maintainer's instructions for commits and pushes.
 - **Permissions:** This file describes the project and does not grant action permissions. Use the maintainer's instructions in the current session, including any continuing authorization for Git operations. Deployment, live Discord messages, and license selection require their own authorization.
-- **Standards:** Riyoway Development Standards v0.6, commit `892e8c81cf6c12c37234ccc9f007e5bb007d0665`. The private `.ai/standards/` cache is excluded from Git and distribution archives.
+- **Workflow:** Follow [CONTRIBUTING.md](CONTRIBUTING.md) for pull requests and verification.
 
 ## Code and dependencies
 
